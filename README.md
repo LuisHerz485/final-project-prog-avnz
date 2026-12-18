@@ -40,11 +40,15 @@ que separan las opiniones **positivas** (4–5 estrellas) de las **negativas/neu
 |---|---|
 | Cuaderno ejecutable para Google Colab | [`notebooks/analisis_sentimientos.ipynb`](notebooks/analisis_sentimientos.ipynb) |
 | Diccionario de datos | [En este documento](#diccionario-de-datos) |
-| Gráficos interactivos en HTML | [`reports/figures/`](reports/figures/) |
+| Panel interactivo en HTML | [`reports/figures/index.html`](reports/figures/index.html) |
 | Metodología, decisiones y conclusiones | Este documento |
+| Artículo científico (IMRyD, APA 7) | [`docs/articulo_cientifico.docx`](docs/articulo_cientifico.docx) |
+| Presentación (23 diapositivas) | [PowerPoint](docs/presentacion.pptx) y [PDF](docs/presentacion.pdf) |
+| Guía de exposición | [`docs/guia_exposicion.docx`](docs/guia_exposicion.docx) |
 
-GitHub muestra los HTML como código. Para usar los gráficos interactivos, descarga el
-archivo y ábrelo en un navegador con conexión a internet.
+GitHub muestra los HTML como código. Para usar el panel, descarga el repositorio y abre
+`reports/figures/index.html` en un navegador. Funciona sin conexión si se conserva
+`plotly.min.js` en la misma carpeta.
 
 ## Cómo ejecutar el proyecto
 
@@ -300,6 +304,7 @@ negaciones.
 
 | Archivo | Contenido |
 |---|---|
+| [`index.html`](reports/figures/index.html) | Panel con todos los gráficos |
 | [`01_calificaciones.html`](reports/figures/01_calificaciones.html) | Distribución de calificaciones |
 | [`02_longitud_polaridad.html`](reports/figures/02_longitud_polaridad.html) | Longitud por polaridad |
 | [`03_evolucion_mensual.html`](reports/figures/03_evolucion_mensual.html) | Opiniones negativas por mes |
@@ -307,6 +312,7 @@ negaciones.
 | [`05_permutacion.html`](reports/figures/05_permutacion.html) | Distribución nula de la prueba de permutación |
 | [`06_curva_roc.html`](reports/figures/06_curva_roc.html) | Curvas ROC |
 | [`07_terminos.html`](reports/figures/07_terminos.html) | Términos con más peso |
+| [`08_matrices_confusion.html`](reports/figures/08_matrices_confusion.html) | Matrices de confusión |
 
 ## Conclusiones
 
@@ -326,6 +332,8 @@ negaciones.
 - Los datos son observacionales: muestran asociación, no causalidad.
 - Los productos son casi todos de marcas de Amazon y los textos están en inglés, por lo
   que los resultados no se generalizan a otros catálogos o idiomas.
+- La tienda se confunde en parte con el tipo de producto: el 94 % de las reseñas de
+  Amazon son de pilas, mientras que en BestBuy predominan las tabletas.
 - Las reseñas de 3 estrellas son ambiguas y dificultan la separación de clases.
 - El nombre del producto no pudo recuperarse en el 10,8 % de las reseñas. No afecta a los
   resultados, porque no se usa en la inferencia ni en los modelos.
@@ -333,6 +341,7 @@ negaciones.
 ## Estructura y calidad del código
 
 ```text
+├── docs/                             # Artículo, presentación y guía de exposición
 ├── notebooks/
 │   ├── analisis_sentimientos.ipynb   # Cuaderno final, ya ejecutado
 │   └── template.py                   # Plantilla: narrativa y orden del análisis
@@ -345,7 +354,8 @@ negaciones.
 │   ├── text.py                       # Normalización y tokenización
 │   ├── inference.py                  # Pruebas estadísticas
 │   ├── modeling.py                   # Entrenamiento y evaluación
-│   └── plots.py                      # Visualizaciones
+│   ├── plots.py                      # Visualizaciones
+│   └── report.py                     # Panel y páginas HTML
 ├── tests/                            # Pruebas automáticas
 ├── pyproject.toml                    # Dependencias y configuración de herramientas
 └── requirements.txt                  # Versiones exactas
@@ -368,12 +378,18 @@ python scripts/build_notebook.py --check   # Cuaderno sincronizado con src/
 
 ## Autoría y licencia de los datos
 
-**Grupo 4**
+**Universidad Nacional del Callao**\
+Curso: Programación, Estadística y Analítica de Datos
 
-<!-- TODO: completar antes de publicar -->
-- Integrantes: _por completar_
-- Curso y docente: _por completar_
-- Universidad: _por completar_
+**Integrantes del Grupo 4**
+
+- Hernandez Albia, Luis Alberto Junior
+- Moya Rodriguez, Adrian Enrique
+- Olivera Goicochea, Juan Carlos
+- Tamay Muñoz, Anali
+- Pazos Quispe, Carlos Eduardo
+- Guillen Zegarra, Wilfredo
+- Collantes Garcia, Walter Antonio
 
 El dataset pertenece a Datafiniti y se distribuye en Kaggle con licencia
 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), que exige

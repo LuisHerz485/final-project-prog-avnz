@@ -13,7 +13,17 @@
 # %% [markdown]
 # # Análisis de sentimientos y valoración en reseñas de productos
 #
+# **Universidad Nacional del Callao** · Programación, Estadística y Analítica de Datos
+#
 # **Tema 2 · Grupo 4**
+#
+# - Hernandez Albia, Luis Alberto Junior
+# - Moya Rodriguez, Adrian Enrique
+# - Olivera Goicochea, Juan Carlos
+# - Tamay Muñoz, Anali
+# - Pazos Quispe, Carlos Eduardo
+# - Guillen Zegarra, Wilfredo
+# - Collantes Garcia, Walter Antonio
 #
 # **Objetivo.** Determinar la relación entre el contenido textual de las reseñas y la
 # calificación otorgada, clasificando opiniones positivas (4–5 estrellas) frente a
@@ -66,8 +76,11 @@ from review_sentiment.modeling import (
     top_terms,
 )
 from review_sentiment.plots import (
-    export_figure,
+    format_count,
+    format_decimal,
+    format_percent,
     plot_confusion,
+    plot_confusion_interactive,
     plot_length_by_source,
     plot_length_distribution,
     plot_monthly_rate,
@@ -78,6 +91,7 @@ from review_sentiment.plots import (
     plot_roc,
     plot_top_terms,
 )
+from review_sentiment.report import ChartSection, export_report
 from review_sentiment.text import add_model_text
 
 # %%
@@ -153,7 +167,6 @@ outliers_figure = plot_outliers(reviews)
 
 # %%
 rating_figure = plot_rating_distribution(reviews)
-export_figure(rating_figure, CONFIG.figures_dir, "01_calificaciones")
 rating_figure.show()
 
 # %% [markdown]
@@ -163,7 +176,6 @@ rating_figure.show()
 
 # %%
 length_figure = plot_length_distribution(reviews)
-export_figure(length_figure, CONFIG.figures_dir, "02_longitud_polaridad")
 length_figure.show()
 
 # %%
@@ -171,7 +183,6 @@ source_figure = plot_length_by_source(reviews)
 
 # %%
 monthly_figure = plot_monthly_rate(reviews)
-export_figure(monthly_figure, CONFIG.figures_dir, "03_evolucion_mensual")
 monthly_figure.show()
 
 # %% [markdown]
@@ -225,7 +236,6 @@ display(adjusted_residuals(reviews).round(2))
 
 # %%
 rate_figure = plot_negative_rate(reviews)
-export_figure(rate_figure, CONFIG.figures_dir, "04_negativas_por_longitud")
 rate_figure.show()
 
 # %% [markdown]
@@ -263,7 +273,6 @@ display(
 null_figure = plot_null_distribution(
     stratified_test.null_distribution, stratified_test.statistic
 )
-export_figure(null_figure, CONFIG.figures_dir, "05_permutacion")
 null_figure.show()
 
 # %% [markdown]
@@ -319,7 +328,6 @@ display(bootstrap_auc(models, y_test, CONFIG.n_bootstrap, CONFIG.seed).round(4))
 
 # %%
 roc_figure = plot_roc(models, y_test)
-export_figure(roc_figure, CONFIG.figures_dir, "06_curva_roc")
 roc_figure.show()
 
 # %%
@@ -329,8 +337,105 @@ confusion_figure = plot_confusion(models, y_test)
 terms_figure = plot_top_terms(
     top_terms(models["Regresión Logística (L2)"].pipeline, n_terms=15)
 )
-export_figure(terms_figure, CONFIG.figures_dir, "07_terminos")
 terms_figure.show()
+
+# %% [markdown]
+# ### Informe interactivo
+#
+# Reúne los gráficos en páginas HTML con su explicación. El panel general queda en
+# `reports/figures/index.html` y funciona sin conexión.
+
+# %%
+# inline: report
+
+# %%
+metrics = evaluate_models(models, y_test).astype(float)
+auc: dict[str, float] = dict(zip(models, metrics["ROC_AUC"].iloc[1:], strict=True))
+detected: dict[str, float] = dict(
+    zip(models, 100 * metrics["sensibilidad_negativa"].iloc[1:], strict=True)
+)
+logistic, naive_bayes = "Regresión Logística (L2)", "Naive Bayes Multinomial"
+negative_share = 100 * float(is_negative.mean())
+median_words = reviews.groupby("polarity")["word_count"].median()
+longest = reviews.loc[reviews["length_group"].eq("Q4 (larga)")]
+longest_rate = 100 * (1 - longest.groupby("source")["is_positive"].mean())
+months = monthly_figure.data[0].y
+sections = [
+    ChartSection(
+        "01_calificaciones",
+        rating_figure,
+        {
+            "Positivas": format_percent(100 - negative_share),
+            "Negativas o neutras": format_percent(negative_share),
+            "Reseñas únicas": format_count(len(reviews)),
+        },
+    ),
+    ChartSection(
+        "02_longitud_polaridad",
+        length_figure,
+        {
+            f"Mediana de palabras, {str(name).lower()}": format_decimal(value, 0)
+            for name, value in median_words.items()
+        },
+    ),
+    ChartSection(
+        "03_evolucion_mensual",
+        monthly_figure,
+        {
+            "Mes más bajo": format_percent(float(np.min(months))),
+            "Mes más alto": format_percent(float(np.max(months))),
+        },
+    ),
+    ChartSection(
+        "04_negativas_por_longitud",
+        rate_figure,
+        {
+            f"Críticas entre las más largas, {store}": format_percent(
+                float(longest_rate[store])
+            )
+            for store in ("Amazon", "BestBuy")
+        },
+    ),
+    ChartSection(
+        "05_permutacion",
+        null_figure,
+        {
+            "Diferencia observada": format_decimal(stratified_test.statistic, 2),
+            "Valor p": format_decimal(stratified_test.p_value, 4),
+            "Permutaciones": format_count(CONFIG.n_permutations),
+        },
+    ),
+    ChartSection(
+        "06_curva_roc",
+        roc_figure,
+        {
+            "AUC, regresión logística": format_decimal(auc[logistic]),
+            "AUC, Naive Bayes": format_decimal(auc[naive_bayes]),
+        },
+    ),
+    ChartSection(
+        "08_matrices_confusion",
+        plot_confusion_interactive(models, y_test),
+        {
+            "Negativas detectadas, regresión logística": format_percent(
+                detected[logistic]
+            ),
+            "Negativas detectadas, Naive Bayes": format_percent(detected[naive_bayes]),
+        },
+    ),
+    ChartSection("07_terminos", terms_figure, {}),
+]
+report_path = export_report(
+    sections,
+    {
+        "Reseñas únicas": format_count(len(reviews)),
+        "Opiniones positivas": format_percent(100 - negative_share),
+        "AUC del mejor modelo": format_decimal(auc[logistic]),
+        "Negativas detectadas": format_percent(detected[logistic]),
+    },
+    CONFIG.figures_dir,
+)
+print(f"Informe interactivo: {report_path}")
 
 # %% [markdown]
 # ## 8. Conclusiones y limitaciones

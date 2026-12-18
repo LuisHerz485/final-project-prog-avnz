@@ -1,6 +1,5 @@
 """Gráficos interactivos (Plotly Express) y estáticos (Seaborn)."""
 
-from pathlib import Path
 from typing import Final
 
 import matplotlib.pyplot as plt
@@ -38,25 +37,34 @@ def style_figure(figure: go.Figure, title: str) -> go.Figure:
         margin={"l": 70, "r": 40, "t": 100, "b": 60},
         height=460,
         bargap=0.25,
+        separators=",.",
+        hoverlabel={"font": {"size": 14}},
     )
     figure.update_xaxes(gridcolor=GRID, zeroline=False)
     figure.update_yaxes(gridcolor=GRID, zeroline=False)
     return figure
 
 
-def export_figure(figure: go.Figure, directory: Path, name: str) -> Path:
-    """Guarda el gráfico como HTML interactivo y devuelve su ruta."""
-    directory.mkdir(parents=True, exist_ok=True)
-    path = directory / f"{name}.html"
-    figure.write_html(path, include_plotlyjs="cdn", full_html=True)
-    return path
+def format_percent(value: float) -> str:
+    """Porcentaje con coma decimal: ``8.14`` se muestra como ``8,1 %``."""
+    return f"{value:.1f} %".replace(".", ",")
+
+
+def format_count(value: int) -> str:
+    """Entero con punto de millares: ``8520`` se muestra como ``8.520``."""
+    return f"{value:,}".replace(",", ".")
+
+
+def format_decimal(value: float, digits: int = 3) -> str:
+    """Número con coma decimal."""
+    return f"{value:.{digits}f}".replace(".", ",")
 
 
 def plot_rating_distribution(reviews: pd.DataFrame) -> go.Figure:
     """Distribución de calificaciones, coloreada por polaridad."""
     counts = reviews.groupby(["rating", "polarity"], as_index=False).size()
     counts["porcentaje"] = 100 * counts["size"] / counts["size"].sum()
-    counts["etiqueta"] = counts["porcentaje"].map("{:.1f} %".format)
+    counts["etiqueta"] = counts["porcentaje"].map(format_percent)
     figure = px.bar(
         counts,
         x="rating",
@@ -118,7 +126,7 @@ def plot_negative_rate(reviews: pd.DataFrame) -> go.Figure:
         y="mean",
         color="source",
         markers=True,
-        text=rates["mean"].map("{:.1f} %".format),
+        text=rates["mean"].map(format_percent),
         hover_data={"size": ":,", "mean": ":.2f"},
         color_discrete_map=SOURCE_COLORS,
         labels={
@@ -221,7 +229,7 @@ def plot_null_distribution(null: npt.NDArray[np.float64], observed: float) -> go
     figure.add_vline(
         x=observed,
         line={"color": INK, "width": 2, "dash": "dash"},
-        annotation_text=f"Observado: {observed:.2f}",
+        annotation_text=f"Observado: {format_decimal(observed, 2)}",
         annotation_position="top left",
     )
     figure.update_yaxes(title_text="Permutaciones")
@@ -238,7 +246,8 @@ def plot_roc(
     colors = {}
     for name, model in models.items():
         false_positive, true_positive, _ = roc_curve(y_true, model.test_scores)
-        label = f"{name} · AUC = {roc_auc_score(y_true, model.test_scores):.3f}"
+        auc = format_decimal(float(roc_auc_score(y_true, model.test_scores)))
+        label = f"{name} · AUC = {auc}"
         colors[label] = MODEL_COLORS[name]
         curves.append(
             pd.DataFrame({"fpr": false_positive, "tpr": true_positive, "modelo": label})
@@ -249,6 +258,7 @@ def plot_roc(
         y="tpr",
         color="modelo",
         color_discrete_map=colors,
+        render_mode="svg",
         labels={
             "fpr": "Tasa de falsos positivos",
             "tpr": "Tasa de verdaderos positivos",
@@ -271,7 +281,10 @@ def plot_confusion(
         counts = confusion_table(y_true, model.test_predictions)
         share = counts / counts.sum(axis=1, keepdims=True)
         labels = [
-            [f"{count:,}\n({part:.1%})" for count, part in zip(*row, strict=True)]
+            [
+                f"{format_count(count)}\n({format_percent(100 * part)})"
+                for count, part in zip(*row, strict=True)
+            ]
             for row in zip(counts, share, strict=True)
         ]
         sns.heatmap(
@@ -289,6 +302,43 @@ def plot_confusion(
         )
         axis.set(title=name, xlabel="Clase predicha", ylabel="Clase real")
     return figure
+
+
+def plot_confusion_interactive(
+    models: dict[str, FittedModel], y_true: npt.NDArray[np.int64]
+) -> go.Figure:
+    """Matrices de confusión interactivas, una por modelo."""
+    counts = np.stack(
+        [confusion_table(y_true, model.test_predictions) for model in models.values()]
+    )
+    share = 100 * counts / counts.sum(axis=2, keepdims=True)
+    figure = px.imshow(
+        share,
+        facet_col=0,
+        x=[NEGATIVE, POSITIVE],
+        y=[NEGATIVE, POSITIVE],
+        zmin=0,
+        zmax=100,
+        color_continuous_scale=["#eef4fd", "#84b9f3", "#1757ac"],
+        labels={"x": "Clase predicha", "y": "Clase real", "color": "% de la clase"},
+    )
+    for trace, title, name, count, part in zip(
+        figure.data, figure.layout.annotations, models, counts, share, strict=True
+    ):
+        title.text = name
+        trace.text = [
+            [
+                f"<b>{format_percent(value)}</b><br>{format_count(total)} reseñas"
+                for total, value in zip(*row, strict=True)
+            ]
+            for row in zip(count, part, strict=True)
+        ]
+        trace.texttemplate = "%{text}"
+        trace.hovertemplate = "Real: %{y}<br>Predicha: %{x}<br>%{text}<extra></extra>"
+    styled = style_figure(figure, "Matrices de confusión en el conjunto de prueba")
+    styled.update_layout(coloraxis_showscale=False)
+    styled.update_traces(xgap=4, ygap=4, textfont_size=15)
+    return styled
 
 
 def plot_top_terms(terms: pd.DataFrame) -> go.Figure:
