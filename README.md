@@ -385,8 +385,6 @@ Curso: Programación, Estadística y Analítica de Datos
 
 - Hernandez Albia, Luis Alberto Junior
 - Moya Rodriguez, Adrian Enrique
-- Olivera Goicochea, Juan Carlos
-- Tamay Muñoz, Anali
 - Pazos Quispe, Carlos Eduardo
 - Guillen Zegarra, Wilfredo
 - Collantes Garcia, Walter Antonio
